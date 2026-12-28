@@ -1,3 +1,7 @@
+# 2.2.2
+
+Resolves an issue where data bindings to `STRING<enum>` data types caused a compilation error in mashup files.
+
 # 2.2.1
 
 Resolves an issue where data export widgets and data export functions specified via a typescript mashup did not work at runtime.
