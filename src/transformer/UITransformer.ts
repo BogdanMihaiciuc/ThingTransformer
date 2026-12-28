@@ -2624,13 +2624,13 @@ export class UITransformer {
             // Test using the flags whether the type can be represented by a primitive type
             // It looks like related flags such as StringLike, StringLiteral and String do not have common bits
             // so it is necessary to check each separately
-            if ((flags & TS.TypeFlags.StringLike) == TS.TypeFlags.StringLike) {
+            if ((flags & TS.TypeFlags.StringLike) != 0) {
                 return 'STRING';
             }
-            else if ((flags & TS.TypeFlags.NumberLike) == TS.TypeFlags.NumberLike) {
+            else if ((flags & TS.TypeFlags.NumberLike) != 0) {
                 return 'NUMBER';
             }
-            else if ((flags & TS.TypeFlags.BooleanLike) == TS.TypeFlags.BooleanLike) {
+            else if ((flags & TS.TypeFlags.BooleanLike) != 0) {
                 return 'BOOLEAN';
             }
             else if ((flags & TS.TypeFlags.String) == TS.TypeFlags.String) {
@@ -2671,7 +2671,7 @@ export class UITransformer {
                     finalFlags &= type.flags;
                 }
 
-                if ((finalFlags & TS.TypeFlags.StringLike) == TS.TypeFlags.StringLike) {
+                if ((finalFlags & TS.TypeFlags.StringLike) != 0) {
                     return 'STRING';
                 }
                 else if ((finalFlags & TS.TypeFlags.NumberLike) == TS.TypeFlags.NumberLike) {
@@ -2725,6 +2725,16 @@ export class UITransformer {
             return this.baseTypeOfUnionTypes(types);
         }
 
+        //string literal unions and string enums are flattened by the compiler into
+        // many members (plus the binding target); treat them as STRING instead of failing.
+        const literalMembers = types.filter(t => {
+            const n = t.symbol?.escapedName;
+            return !(n == 'BindingTarget' || n == 'BindingTargetBase') && !t.getCallSignatures().length;
+        });
+        if (literalMembers.length > 2 && literalMembers.every(t => (t.flags & TS.TypeFlags.StringLiteral) != 0)) {
+            return 'STRING';
+        }
+
         // If this is a union between a type, and binding target to that same type, that type
         // will represent the thingworx base type
         if (types.length == 2) {
@@ -2746,6 +2756,13 @@ export class UITransformer {
             if (firstType == secondType && thirdType == secondType) {
                 return firstType;
             }
+        }
+
+        //general case, every member resolves to the same base type
+        // (e.g. BindingTarget<false> | BindingTarget<true>).
+        const resolved = types.map(t => this.baseTypeOfType(t));
+        if (resolved.length && resolved.every(r => r && r == resolved[0])) {
+            return resolved[0];
         }
     }
 
